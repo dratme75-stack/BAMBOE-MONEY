@@ -119,6 +119,10 @@ input,select{font:inherit;color:inherit}
 .x{width:38px;height:38px;border-radius:50%;background:var(--soft);display:grid;place-items:center;font-size:17px;font-weight:900;color:var(--mute)}
 .x:active{background:var(--line)}
 .accs.ro .acc{cursor:default}
+.frow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px dashed var(--line);font-weight:700}
+.frow b{font-weight:800;white-space:nowrap}.frow.sub{font-size:13px;color:var(--mute);padding:5px 0;border:0}
+.ftot{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:10px 0 8px;padding:12px 14px;border-radius:18px;background:var(--gs);font-weight:900}
+.ftot b{font-size:20px;color:var(--gd);white-space:nowrap}:root[data-theme="dark"] .ftot b{color:var(--g)}
 .acc.tot{background:linear-gradient(145deg,#7DBB66,#4B8B3B);color:#fff}.acc.tot .n{color:rgba(255,255,255,.85)}
 .acc.invc{background:var(--invs)}.acc.invc .v{color:var(--inv)}
 .toast{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top));transform:translateX(-50%);z-index:50;padding:12px 18px;border-radius:18px;font-weight:900;font-size:14px;max-width:92vw;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.25);animation:drop .25s ease-out}
@@ -284,6 +288,20 @@ const grouped=l=>{const g={};l.forEach(t=>(g[t.date]=g[t.date]||[]).push(t));ret
 
 /* ---------- panels ---------- */
 const BAM=`<svg class="bam" viewBox="0 0 120 130" aria-hidden="true"><g><rect x="62" y="-6" width="20" height="150" rx="9" fill="#F2C94C"/><rect x="62" y="34" width="20" height="5" fill="#D9A92B"/><rect x="62" y="84" width="20" height="5" fill="#D9A92B"/><rect x="92" y="-6" width="16" height="150" rx="8" fill="#F7DA7A"/><rect x="92" y="50" width="16" height="5" fill="#E0B93A"/><rect x="92" y="100" width="16" height="5" fill="#E0B93A"/><path d="M62 60c-22-2-34 6-40 18 20 2 34-4 40-18z" fill="#A5D58F"/><path d="M92 28c20-8 28-2 30 6-14 6-26 4-30-6z" fill="#A5D58F"/></g></svg>`;
+function flowCard(k){
+  const[y,m]=k.split('-').map(Number),pv=new Date(y,m-2,1),pn=BUL[pv.getMonth()],mn=BUL[m-1];
+  const carry=calc({...S,tx:S.tx.filter(t=>t.date<`${k}-01`)}).total;
+  const ml=S.tx.filter(t=>t.date.slice(0,7)===k),inc=sumT(ml,'inc'),ex=sumT(ml,'exp'),iv=sumT(ml,'inv'),wd=sumT(ml,'wd');
+  const tot=carry+inc,left=calc({...S,tx:S.tx.filter(t=>t.date<=`${k}-31`)}).total,used=tot-left;
+  const pct=tot>0?Math.max(0,Math.min(100,used/tot*100)):0,cur=k===today().slice(0,7);
+  return `<div class="card"><div class="h">Uang ${mn} ${y}<small>sisa lama + masuk baru</small></div>
+   <div class="frow"><span>🌙 Sisa bulan lalu <small class="mut">(${pn})</small></span><b>${fmt(carry)}</b></div>
+   <div class="frow"><span>⬇️ Uang masuk ${mn}</span><b style="color:var(--inc)">+ ${fmt(inc)}</b></div>
+   <div class="ftot"><span>💰 Total uang tersedia</span><b>${fmt(tot)}</b></div>
+   <div class="bar ${pct>=90?'over':pct>=70?'warn':''}"><i style="width:${pct}%"></i></div>
+   <div style="display:flex;justify-content:space-between;gap:10px;margin:7px 0 4px;font-size:13px;color:var(--mute);font-weight:700"><span>Terpakai ${Math.round(pct)}%</span><b style="color:var(--ink)">${cur?'Sisa sekarang':'Sisa akhir bulan'} ${fmt(left)}</b></div>
+   ${ex?`<div class="frow sub"><span>⬆️ Pengeluaran</span><span style="color:var(--exp)">− ${fmt(ex)}</span></div>`:''}${iv?`<div class="frow sub"><span>📈 Setor invest (terpisah)</span><span>− ${fmt(iv)}</span></div>`:''}${wd?`<div class="frow sub"><span>💸 Tarik invest</span><span>+ ${fmt(wd)}</span></div>`:''}</div>`;
+}
 function renderHome(){
   const c=calc(S),mk=today().slice(0,7),ml=S.tx.filter(t=>t.date.slice(0,7)===mk);
   const inc=sumT(ml,'inc'),exp=sumT(ml,'exp');const mlabel=BUL[+mk.slice(5)-1]+' '+mk.slice(0,4);
@@ -301,6 +319,7 @@ function renderHome(){
     const blank=!S.tx.length&&c.total===0;
   $('#p-home').innerHTML=`<div class="in">
    <div class="card hero">${BAM}<div class="lbl">TOTAL SALDO</div><div class="big">${fmt(c.total)}</div><span class="pill ${okv?'':'bad'}">${okv?'✓ Sinkron':'⚠ Tidak sinkron'}</span></div>
+   ${flowCard(mk)}
    <div class="accs">${S.accounts.map(a=>`<button class="acc" data-act="acct" data-id="${a.id}"><span class="e">${a.emo}</span><span class="n">${E(a.name)}</span><span class="v">${fmt(c.bal[a.id])}</span></button>`).join('')}<button class="acc add" data-act="acct"><span class="e">＋</span>Saldo baru</button></div>
    ${blank?`<div class="card" style="background:var(--ys)"><div class="h">Selamat datang 🐼</div><div class="mut" style="font-size:13.5px;line-height:1.5">1. Tap kartu saldo (Bank / Dompet) untuk isi saldo awal.<br>2. Catat pemasukan &amp; pengeluaran lewat tombol ＋.<br>3. Pindah uang antar saldo di tab Transfer.</div></div>`:''}
    <div class="two"><div class="mini"><span>⬇️ Masuk ${BUL[+mk.slice(5)-1]}</span><b style="color:var(--inc)">${fmt(inc)}</b></div><div class="mini"><span>⬆️ Keluar ${BUL[+mk.slice(5)-1]}</span><b style="color:var(--exp)">${fmt(exp)}</b></div></div>
@@ -321,7 +340,7 @@ function renderRiwayat(){
   const endD=`${k}-31`,cE=calc({...S,tx:S.tx.filter(t=>t.date<=endD)});
   const snap=`<div class="h" style="margin:2px 4px 6px">${isCur?'Sisa saldo sekarang':'Sisa saldo akhir '+BUL[hm-1]+' '+hy}<small>${isCur?'berjalan':'saat bulan ditutup'}</small></div>
    <div class="accs ro"><div class="acc tot"><span class="e">💚</span><span class="n">Total saldo</span><span class="v">${fmt(cE.total)}</span></div>${S.accounts.map(a=>`<div class="acc"><span class="e">${a.emo}</span><span class="n">${E(a.name)}</span><span class="v">${fmt(cE.bal[a.id]||0)}</span></div>`).join('')}<div class="acc invc"><span class="e">📈</span><span class="n">Invest (terpisah)</span><span class="v">${fmt(cE.inv)}</span></div></div>`;
-  $('#p-riwayat').innerHTML=`<div class="in"><div class="sel"><select data-sel="hy" aria-label="Tahun">${ys.map(y=>`<option ${y===hy?'selected':''}>${y}</option>`).join('')}</select><select data-sel="hm" aria-label="Bulan">${BUL.map((b,i)=>`<option value="${i+1}" ${i+1===hm?'selected':''}>${b}</option>`).join('')}</select></div>${snap}
+  $('#p-riwayat').innerHTML=`<div class="in"><div class="sel"><select data-sel="hy" aria-label="Tahun">${ys.map(y=>`<option ${y===hy?'selected':''}>${y}</option>`).join('')}</select><select data-sel="hm" aria-label="Bulan">${BUL.map((b,i)=>`<option value="${i+1}" ${i+1===hm?'selected':''}>${b}</option>`).join('')}</select></div>${snap}${flowCard(k)}
    <div class="card" style="padding:13px 16px"><div class="h" style="margin-bottom:6px">${BUL[hm-1]} ${hy}<small>${isCur?'bulan ini':'arsip'}</small></div>
    <div class="two" style="margin:0"><div><span class="mut">Masuk</span><b style="display:block;color:var(--inc);font-weight:900">${fmt(inc)}</b></div><div><span class="mut">Keluar</span><b style="display:block;color:var(--exp);font-weight:900">${fmt(exp)}</b></div></div>
    ${iv?`<div class="mut" style="margin-top:6px">Setor invest bulan ini: <b style="color:var(--inv)">${fmt(iv)}</b></div>`:''}</div>
@@ -451,7 +470,7 @@ function drawSheet(){
     <div class="set"><span>Simpan cadangan<small>File JSON, kirim ke Drive/WhatsApp</small></span><button class="btn ghost" data-act="backup">Cadangan</button></div>
     <div class="set"><span>Pulihkan cadangan<small>Menimpa data sekarang</small></span><button class="btn ghost" data-act="restore">Pilih file</button></div>
     <div class="set"><span>Kategori<small>Ubah emoji, nama, hapus</small></span><button class="btn ghost" data-act="cats">Kelola</button></div>
-    <div class="set"><span>Versi aplikasi<small>v5 · kategori dengan warna dan ikon</small></span><span class="mut">5</span></div>
+    <div class="set"><span>Versi aplikasi<small>v6 · kotak sisa bulan lalu + uang masuk</small></span><span class="mut">6</span></div>
     <div class="set"><span>Hapus semua data<small>${S.tx.length} transaksi, ${S.accounts.length} saldo</small></span><button class="btn danger" data-act="wipe">${confirmT.wipe?'Yakin?':'Hapus'}</button></div>`}
   else if(d.form==='cats'){title='Kategori';
     body=`<div class="seg"><button class="${d.k==='exp'?'on':''}" data-pick data-ctx="sheet" data-f="k" data-v="exp">Pengeluaran</button><button class="${d.k==='inc'?'on':''}" data-pick data-ctx="sheet" data-f="k" data-v="inc">Pemasukan</button></div>
